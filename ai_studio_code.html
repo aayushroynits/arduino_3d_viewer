@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ARDUINO UNO R3 // RETRO 3D</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=VT323&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #131926;
+      --bg-grad: radial-gradient(circle at 50% 44%, #212c40 0%, #0f141e 100%);
+      --panel: #1a2233;
+      --panel-border: #5a6d91;
+      --panel-shadow: #090d14;
+      --text: #f1f4ea;
+      --muted: #b0bdd2;
+      --accent: #18a69e;
+      --btn-bg: #263147;
+      --btn-hover: #344361;
+      --chip: #133c42;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      background-image: var(--bg-grad);
+      color: var(--text);
+      font-family: 'VT323', "Courier New", monospace;
+      user-select: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+    }
+
+    #canvas-wrap canvas {
+      width: 100% !important;
+      height: 100% !important;
+      display: block;
+      image-rendering: -moz-crisp-edges;
+      image-rendering: -webkit-crisp-edges;
+      image-rendering: pixelated;
+      image-rendering: crisp-edges;
+    }
+
+    .pixel-box {
+      background: var(--panel);
+      border: 2px solid var(--panel-border);
+      box-shadow: 4px 4px 0 var(--panel-shadow);
+    }
+
+    .hud-top {
+      position: fixed;
+      top: 14px;
+      left: 14px;
+      padding: 10px 14px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .brand-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      letter-spacing: 0.04em;
+      line-height: 1.3;
+    }
+
+    .inspector {
+      position: fixed;
+      top: 14px;
+      right: 14px;
+      width: 295px;
+      max-width: calc(100vw - 28px);
+      padding: 12px 14px;
+      z-index: 11;
+      display: none;
+    }
+
+    .inspector.open { display: block; }
+
+    .insp-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+
+    .insp-badge {
+      display: inline-block;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 8px;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--chip);
+      border: 1px solid var(--panel-border);
+      padding: 4px 6px;
+      margin-bottom: 6px;
+    }
+
+    .insp-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: 11px;
+      line-height: 1.4;
+      margin: 0;
+    }
+
+    .insp-close {
+      background: var(--btn-bg);
+      border: 2px solid var(--panel-border);
+      color: var(--text);
+      width: 26px;
+      height: 26px;
+      cursor: pointer;
+      font-family: 'Press Start 2P', monospace;
+      font-size: 10px;
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .insp-desc {
+      font-size: 20px;
+      line-height: 1.15;
+      color: var(--muted);
+      margin: 6px 0 10px;
+    }
+
+    .insp-tags {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 10px;
+    }
+
+    .insp-tag {
+      font-size: 17px;
+      padding: 2px 7px;
+      background: var(--btn-bg);
+      border: 1px solid var(--panel-border);
+    }
+
+    .insp-actions {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    button.btn {
+      appearance: none;
+      background: var(--btn-bg);
+      color: var(--text);
+      border: 2px solid var(--panel-border);
+      box-shadow: 2px 2px 0 var(--panel-shadow);
+      padding: 4px 9px;
+      font-family: 'VT323', monospace;
+      font-size: 20px;
+      line-height: 1.1;
+      cursor: pointer;
+    }
+
+    button.btn:hover { background: var(--btn-hover); }
+
+    button.btn.active {
+      background: var(--accent);
+      border-color: var(--text);
+      color: #ffffff;
+    }
+
+    #tooltip {
+      position: fixed;
+      pointer-events: none;
+      padding: 4px 9px;
+      background: #101622;
+      color: #f1f4ea;
+      border: 2px solid #677da3;
+      box-shadow: 3px 3px 0 #070a10;
+      font-size: 19px;
+      white-space: nowrap;
+      z-index: 20;
+      opacity: 0;
+      transform: translate(14px, -14px);
+    }
+
+    @media (max-width: 680px) {
+      .inspector { top: auto; bottom: 14px; right: 12px; left: 12px; width: auto; }
+    }
+  </style>
+
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.186.1/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <div class="hud-top pixel-box">
+    <div class="brand-title">ARDUINO UNO R3</div>
+  </div>
+
+  <div class="inspector pixel-box" id="inspector">
+    <div class="insp-head">
+      <div>
+        <span class="insp-badge" id="insp-badge">GPIO</span>
+        <h3 class="insp-title" id="insp-title">PIN D13</h3>
+      </div>
+      <button class="insp-close" id="insp-close" title="Close">X</button>
+    </div>
+    <p class="insp-desc" id="insp-desc"></p>
+    <div class="insp-tags" id="insp-tags"></div>
+    <div class="insp-actions" id="insp-actions"></div>
+  </div>
+
+  <div id="tooltip"></div>
+
+  <script type="module">
+    import * as THREE from 'three';
+    import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+    // ---------------------------------------------------------
+    // 1. CRISP RETRO PIXEL RENDERER & LIGHTING
+    // ---------------------------------------------------------
+    const wrap = document.getElementById('canvas-wrap');
+    const scene = new THREE.Scene();
+
+    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.1, 100);
+    camera.position.set(5.4, 5.1, 6.2);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true });
+    renderer.setPixelRatio(1);
+    wrap.appendChild(renderer.domElement);
+
+    const pixelScale = 2;
+    function updateRenderResolution() {
+      const rw = Math.max(240, Math.floor(window.innerWidth / pixelScale));
+      const rh = Math.max(180, Math.floor(window.innerHeight / pixelScale));
+      renderer.setSize(rw, rh, false);
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+    }
+    updateRenderResolution();
+
+    const hemiLight = new THREE.HemisphereLight(0xfffaf0, 0x4b5c75, 1.35);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight(0xfff4e0, 1.65);
+    keyLight.position.set(5.5, 9.5, 5.5);
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xaad0f5, 0.65);
+    rimLight.position.set(-6.0, 4.5, -5.0);
+    scene.add(rimLight);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 3.2;
+    controls.maxDistance = 17;
+    controls.autoRotate = true;
+    controls.autoRotateSpeed = 0.85;
+
+    function createPixelShadowTex() {
+      const c = document.createElement('canvas');
+      c.width = 48; c.height = 38;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      for (let y = 0; y < 38; y++) {
+        for (let x = 0; x < 48; x++) {
+          const dx = (x - 24) / 20;
+          const dy = (y - 19) / 15;
+          const d = Math.hypot(dx, dy);
+          if (d < 0.65) {
+            ctx.fillStyle = 'rgba(6, 9, 14, 0.38)';
+            ctx.fillRect(x, y, 1, 1);
+          } else if (d < 0.92 && (x + y) % 2 === 0) {
+            ctx.fillStyle = 'rgba(6, 9, 14, 0.22)';
+            ctx.fillRect(x, y, 1, 1);
+          }
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(9.2, 7.4),
+      new THREE.MeshBasicMaterial({ map: createPixelShadowTex(), transparent: true, depthWrite: false })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = -0.62;
+    scene.add(shadowPlane);
+
+    function makePixelTex(canvas, isColor = true) {
+      const tex = new THREE.CanvasTexture(canvas);
+      if (isColor) tex.colorSpace = THREE.SRGBColorSpace;
+      tex.magFilter = THREE.NearestFilter;
+      tex.minFilter = THREE.NearestFilter;
+      tex.generateMipmaps = false;
+      return tex;
+    }
+
+    // ---------------------------------------------------------
+    // 2. ARDUINO UNO DIMENSIONS & PIN DEFINITIONS
+    // ---------------------------------------------------------
+    const W = 6.86;
+    const D = 5.334;
+    const T = 0.16;
+    const TOP_Y = T / 2;
+    const BOT_Y = -T / 2;
+
+    const MOUNT_HOLES = [
+      { x: -2.03, z: -2.413 },
+      { x: -1.91, z:  2.157 },
+      { x:  3.17, z: -0.893 },
+      { x:  3.17, z:  1.907 }
+    ];
+
+    const DIGITAL_PINS_RIGHT = [
+      { label: '0',  silk: 'RX0',  name: 'D0 (RX)',   badge: 'UART RX',  desc: 'Digital I/O pin 0 and hardware UART Receive (RX).', tags: ['5V', 'UART RX'] },
+      { label: '1',  silk: 'TX1',  name: 'D1 (TX)',   badge: 'UART TX',  desc: 'Digital I/O pin 1 and hardware UART Transmit (TX).', tags: ['5V', 'UART TX'] },
+      { label: '2',  silk: '2',    name: 'D2',        badge: 'INT0',     desc: 'Digital I/O pin 2 with hardware interrupt INT0.', tags: ['5V', 'INT0'] },
+      { label: '3',  silk: '~3',   name: 'D3 (~PWM)', badge: 'PWM / INT1',desc: '8-bit Timer2 PWM output and hardware interrupt INT1.', tags: ['5V', 'PWM ~', 'INT1'] },
+      { label: '4',  silk: '4',    name: 'D4',        badge: 'GPIO',     desc: 'General-purpose digital I/O pin (PD4).', tags: ['5V', 'GPIO'] },
+      { label: '5',  silk: '~5',   name: 'D5 (~PWM)', badge: 'PWM ~',    desc: '8-bit Timer0 hardware PWM output.', tags: ['5V', 'PWM ~'] },
+      { label: '6',  silk: '~6',   name: 'D6 (~PWM)', badge: 'PWM ~',    desc: '8-bit Timer0 hardware PWM output.', tags: ['5V', 'PWM ~'] },
+      { label: '7',  silk: '7',    name: 'D7',        badge: 'GPIO',     desc: 'General-purpose digital I/O pin (PD7).', tags: ['5V', 'GPIO'] }
+    ];
+
+    const DIGITAL_PINS_LEFT = [
+      { label: '8',   silk: '8',    name: 'D8',         badge: 'GPIO',    desc: 'General-purpose digital I/O pin (PB0).', tags: ['5V', 'GPIO'] },
+      { label: '9',   silk: '~9',   name: 'D9 (~PWM)',  badge: 'PWM ~',   desc: '16-bit Timer1 PWM output.', tags: ['5V', 'PWM ~'] },
+      { label: '10',  silk: '~10',  name: 'D10 (~SS)',  badge: 'SPI SS',  desc: '16-bit PWM output and SPI Slave Select (SS).', tags: ['5V', 'PWM ~', 'SS'] },
+      { label: '11',  silk: '~11',  name: 'D11 (~MOSI)',badge: 'SPI MOSI',desc: 'Timer2 PWM output and SPI MOSI.', tags: ['5V', 'PWM ~', 'MOSI'] },
+      { label: '12',  silk: '12',   name: 'D12 (MISO)', badge: 'SPI MISO',desc: 'Digital I/O and SPI Master In Slave Out.', tags: ['5V', 'MISO'] },
+      { label: '13',  silk: '13',   name: 'D13 (LED)',  badge: 'SCK / LED',desc: 'Tied to the onboard amber "L" LED and SPI Clock.', tags: ['5V', 'LED', 'SCK'] },
+      { label: 'GND', silk: 'GND',  name: 'GND (TOP)',  badge: 'GROUND',  desc: 'System ground reference (0V).', tags: ['0V', 'GND'], staticPin: true },
+      { label: 'AREF',silk: 'AREF', name: 'AREF',       badge: 'ADC REF', desc: 'External reference voltage input for the 10-bit ADC.', tags: ['0-5V'], staticPin: true },
+      { label: 'SDA', silk: 'SDA',  name: 'SDA (I2C)',  badge: 'I2C DATA',desc: 'I2C serial data line (tied to A4).', tags: ['I2C', 'A4'], staticPin: true },
+      { label: 'SCL', silk: 'SCL',  name: 'SCL (I2C)',  badge: 'I2C CLK', desc: 'I2C serial clock line (tied to A5).', tags: ['I2C', 'A5'], staticPin: true }
+    ];
+
+    const ANALOG_PINS = [
+      { label: 'A5', silk: 'A5', name: 'A5 / SCL', badge: 'ADC / I2C', desc: '10-bit ADC channel 5 and I2C Clock (SCL).', tags: ['ADC', 'SCL'] },
+      { label: 'A4', silk: 'A4', name: 'A4 / SDA', badge: 'ADC / I2C', desc: '10-bit ADC channel 4 and I2C Data (SDA).', tags: ['ADC', 'SDA'] },
+      { label: 'A3', silk: 'A3', name: 'A3',       badge: 'ANALOG IN', desc: '10-bit ADC input (also D17).', tags: ['ADC', 'D17'] },
+      { label: 'A2', silk: 'A2', name: 'A2',       badge: 'ANALOG IN', desc: '10-bit ADC input (also D16).', tags: ['ADC', 'D16'] },
+      { label: 'A1', silk: 'A1', name: 'A1',       badge: 'ANALOG IN', desc: '10-bit ADC input (also D15).', tags: ['ADC', 'D15'] },
+      { label: 'A0', silk: 'A0', name: 'A0',       badge: 'ANALOG IN', desc: '10-bit ADC input (also D14).', tags: ['ADC', 'D14'] }
+    ];
+
+    const POWER_PINS = [
+      { label: 'VIN',   silk: 'Vin',  name: 'VIN',       badge: 'PWR IN',  desc: 'Unregulated external voltage input (7-12V).', tags: ['7-12V'], staticPin: true },
+      { label: 'GND',   silk: 'GND',  name: 'GND',       badge: 'GROUND',  desc: 'System ground reference (0V).', tags: ['0V'], staticPin: true },
+      { label: 'GND',   silk: 'GND',  name: 'GND',       badge: 'GROUND',  desc: 'System ground reference (0V).', tags: ['0V'], staticPin: true },
+      { label: '5V',    silk: '5V',   name: '5V RAIL',   badge: 'PWR OUT', desc: 'Regulated +5.0V power supply rail.', tags: ['+5V', '500mA'], staticPin: true },
+      { label: '3.3V',  silk: '3V3',  name: '3.3V RAIL', badge: 'PWR OUT', desc: 'Regulated +3.3V LDO output.', tags: ['+3.3V', '50mA'], staticPin: true },
+      { label: 'RESET', silk: 'RST',  name: 'RESET PIN', badge: 'CONTROL', desc: 'Active-LOW reset line.', tags: ['ACTIVE LOW'], staticPin: true },
+      { label: 'IOREF', silk: 'IORF', name: 'IOREF',     badge: 'VOLT REF',desc: 'Shield I/O voltage reference (5V).', tags: ['+5V'], staticPin: true },
+      { label: 'NC',    silk: '',     name: 'NC',        badge: 'RESERVED',desc: 'Unconnected reserved pin.', tags: ['NONE'], staticPin: true }
+    ];
+
+    const ALL_PINS = [];
+    DIGITAL_PINS_RIGHT.forEach((p, i) => ALL_PINS.push({ ...p, x: 2.85 - i * 0.254, z: -2.35, side: 'top' }));
+    DIGITAL_PINS_LEFT.forEach((p, i)  => ALL_PINS.push({ ...p, x: 0.666 - i * 0.254, z: -2.35, side: 'top' }));
+    ANALOG_PINS.forEach((p, i)        => ALL_PINS.push({ ...p, x: 2.85 - i * 0.254, z:  2.35, side: 'bot' }));
+    POWER_PINS.forEach((p, i)         => ALL_PINS.push({ ...p, x: 1.072 - i * 0.254, z:  2.35, side: 'bot' }));
+
+    // ---------------------------------------------------------
+    // 3. PIXEL-ART PCB TEXTURES (824 x 640)
+    // ---------------------------------------------------------
+    const TEX_W = 824;
+    const TEX_H = 640;
+    const toCX = x => Math.round(((x + W / 2) / W) * TEX_W);
+    const toCY = z => Math.round(((z + D / 2) / D) * TEX_H);
+    const toCS = s => Math.max(1, Math.round((s / W) * TEX_W));
+
+    function drawPixelCircle(ctx, cx, cy, r, fill) {
+      ctx.fillStyle = fill;
+      const rr = Math.round(r);
+      for (let dy = -rr; dy <= rr; dy++) {
+        for (let dx = -rr; dx <= rr; dx++) {
+          if (dx * dx + dy * dy <= rr * rr + 0.5) {
+            ctx.fillRect(cx + dx, cy + dy, 1, 1);
+          }
+        }
+      }
+    }
+
+    function createTopPixelPCBTexture() {
+      const c = document.createElement('canvas');
+      c.width = TEX_W; c.height = TEX_H;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.fillStyle = '#0c6e73';
+      ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+      ctx.fillStyle = '#128086';
+      ctx.fillRect(toCX(-2.3), toCY(-2.1), toCS(5.1), toCS(4.2));
+
+      const drawTrace = (pts) => {
+        ctx.strokeStyle = '#0a5e63';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        pts.forEach(([x, z], i) => i === 0 ? ctx.moveTo(toCX(x), toCY(z)) : ctx.lineTo(toCX(x), toCY(z)));
+        ctx.stroke();
+
+        ctx.strokeStyle = '#1c9aa1';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        pts.forEach(([x, z], i) => i === 0 ? ctx.moveTo(toCX(x), toCY(z)) : ctx.lineTo(toCX(x), toCY(z)));
+        ctx.stroke();
+      };
+
+      for (let i = 0; i < 14; i++) {
+        const px = 1.45 - 1.65 + i * 0.254;
+        drawTrace([[px, 0.48], [px, -0.25], [px - 0.2, -0.5], [px - 0.2, -2.1]]);
+        drawTrace([[px, 1.22], [px, 1.75], [px + 0.15, 2.0], [px + 0.15, 2.2]]);
+      }
+      drawTrace([[-2.6, 1.8], [-1.8, 1.5], [-1.8, 0.55], [-0.4, 0.55], [0.31, 2.25]]);
+      drawTrace([[-2.6, -1.15], [-1.7, -0.95], [-0.7, -0.95], [-0.45, -1.35]]);
+
+      MOUNT_HOLES.forEach(h => {
+        drawPixelCircle(ctx, toCX(h.x), toCY(h.z), toCS(0.24), '#d2d8de');
+        drawPixelCircle(ctx, toCX(h.x), toCY(h.z), toCS(0.18), '#8f98a3');
+      });
+
+      ALL_PINS.forEach(p => {
+        drawPixelCircle(ctx, toCX(p.x), toCY(p.z), toCS(0.095), '#cfd5dc');
+      });
+
+      const ink = '#f5f2e6';
+      ctx.fillStyle = ink;
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+      ctx.font = `bold ${toCS(0.30)}px monospace`;
+      ctx.fillText('ARDUINO', toCX(-0.15), toCY(-0.82));
+
+      const ux = toCX(1.48), uy = toCY(-0.98), uw = toCS(1.05), uh = toCS(0.46);
+      ctx.fillStyle = ink;
+      ctx.fillRect(ux, uy, uw, uh);
+      ctx.fillStyle = '#0c6e73';
+      ctx.font = `bold ${toCS(0.30)}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.fillText('UNO', ux + Math.floor(uw / 2), uy + Math.floor(uh / 2) + 1);
+
+      ctx.fillStyle = ink;
+      const ix = toCX(-0.55), iy = toCY(-0.86);
+      ctx.fillRect(ix - 14, iy - 6, 12, 12);
+      ctx.fillRect(ix + 2, iy - 6, 12, 12);
+      ctx.fillStyle = '#128086';
+      ctx.fillRect(ix - 10, iy - 2, 4, 4);
+      ctx.fillRect(ix + 6, iy - 2, 4, 4);
+
+      ctx.fillStyle = ink;
+      ctx.font = `bold ${toCS(0.125)}px monospace`;
+      ctx.fillText('DIGITAL (PWM~)', toCX(0.75), toCY(-1.50));
+      ctx.fillText('POWER', toCX(0.25), toCY(1.52));
+      ctx.fillText('ANALOG IN', toCX(2.22), toCY(1.52));
+      ctx.fillText('ICSP', toCX(2.48), toCY(0.45));
+      ctx.fillText('RESET', toCX(-2.30), toCY(-2.22));
+
+      ctx.font = `bold ${toCS(0.11)}px monospace`;
+      ctx.fillText('ON', toCX(2.35), toCY(-1.08));
+      ctx.fillText('L',  toCX(-0.45), toCY(-1.55));
+      ctx.fillText('TX', toCX(-0.72), toCY(-0.98));
+      ctx.fillText('RX', toCX(-0.72), toCY(-0.70));
+
+      ctx.font = `bold ${toCS(0.11)}px monospace`;
+      ALL_PINS.forEach(p => {
+        if (!p.silk) return;
+        ctx.save();
+        ctx.translate(toCX(p.x), toCY(p.side === 'top' ? -2.06 : 2.06));
+        ctx.rotate(-Math.PI / 2);
+        ctx.textAlign = p.side === 'top' ? 'right' : 'left';
+        ctx.fillText(p.silk, 0, 0);
+        ctx.restore();
+      });
+
+      return makePixelTex(c, true);
+    }
+
+    function createBottomPixelPCBTexture() {
+      const c = document.createElement('canvas');
+      c.width = TEX_W; c.height = TEX_H;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+
+      ctx.fillStyle = '#0a6166';
+      ctx.fillRect(0, 0, TEX_W, TEX_H);
+
+      ctx.fillStyle = '#10747a';
+      ctx.fillRect(toCX(-2.3), toCY(-2.1), toCS(5.1), toCS(4.2));
+
+      ctx.strokeStyle = '#198f96';
+      ctx.lineWidth = 3;
+      for (let i = 0; i < 14; i++) {
+        const px = 1.45 - 1.65 + i * 0.254;
+        ctx.beginPath();
+        ctx.moveTo(toCX(px), toCY(0.45));
+        ctx.lineTo(toCX(px), toCY(1.25));
+        ctx.stroke();
+      }
+
+      MOUNT_HOLES.forEach(h => drawPixelCircle(ctx, toCX(h.x), toCY(h.z), toCS(0.24), '#d2d8de'));
+
+      ALL_PINS.forEach(p => {
+        drawPixelCircle(ctx, toCX(p.x), toCY(p.z), toCS(0.09), '#d4dade');
+        drawPixelCircle(ctx, toCX(p.x), toCY(p.z), toCS(0.04), '#87919c');
+      });
+
+      for (let i = 0; i < 14; i++) {
+        const px = 1.45 - 1.65 + i * 0.254;
+        drawPixelCircle(ctx, toCX(px), toCY(0.47), toCS(0.075), '#d4dade');
+        drawPixelCircle(ctx, toCX(px), toCY(1.23), toCS(0.075), '#d4dade');
+      }
+
+      ctx.save();
+      ctx.translate(TEX_W / 2, TEX_H / 2);
+      ctx.scale(-1, 1);
+      ctx.fillStyle = '#f5f2e6';
+      ctx.textAlign = 'center';
+      ctx.font = `bold ${toCS(0.30)}px monospace`;
+      ctx.fillText('ARDUINO UNO', 0, -toCS(0.42));
+      ctx.font = `bold ${toCS(0.13)}px monospace`;
+      ctx.fillText('RETRO EDITION · ATMEGA328P', 0, toCS(0.10));
+      ctx.fillText('REV 3 · 16MHZ', 0, toCS(0.45));
+      ctx.restore();
+
+      return makePixelTex(c, true);
+    }
+
+    // ---------------------------------------------------------
+    // 4. BUILD LOW-POLY PCB GEOMETRY
+    // ---------------------------------------------------------
+    const boardRoot = new THREE.Group();
+    scene.add(boardRoot);
+
+    const pcbShape = new THREE.Shape();
+    pcbShape.moveTo(-3.43, -2.667);
+    pcbShape.lineTo( 3.18, -2.667);
+    pcbShape.lineTo( 3.43, -2.41);
+    pcbShape.lineTo( 3.43,  1.15);
+    pcbShape.lineTo( 3.18,  1.40);
+    pcbShape.lineTo( 3.18,  2.41);
+    pcbShape.lineTo( 2.93,  2.667);
+    pcbShape.lineTo(-3.43,  2.667);
+    pcbShape.closePath();
+
+    MOUNT_HOLES.forEach(h => {
+      const hole = new THREE.Path();
+      hole.absarc(h.x, -h.z, 0.16, 0, Math.PI * 2, true);
+      pcbShape.holes.push(hole);
+    });
+
+    const pcbCoreGeo = new THREE.ExtrudeGeometry(pcbShape, {
+      depth: T,
+      bevelEnabled: false,
+      curveSegments: 8
+    });
+    pcbCoreGeo.rotateX(-Math.PI / 2);
+    pcbCoreGeo.translate(0, -T / 2, 0);
+
+    const pcbCoreMesh = new THREE.Mesh(
+      pcbCoreGeo,
+      new THREE.MeshLambertMaterial({ color: 0x8a875e, flatShading: true })
+    );
+    boardRoot.add(pcbCoreMesh);
+
+    const topColTex = createTopPixelPCBTexture();
+    const botColTex = createBottomPixelPCBTexture();
+
+    function normalizeShapeUV(geo, isBottom) {
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        uv.setXY(
+          i,
+          (vx + W / 2) / W,
+          isBottom ? (D / 2 - vy) / D : (vy + D / 2) / D
+        );
+      }
+      uv.needsUpdate = true;
+    }
+
+    const topFaceGeo = new THREE.ShapeGeometry(pcbShape, 8);
+    normalizeShapeUV(topFaceGeo, false);
+    topFaceGeo.rotateX(-Math.PI / 2);
+    const topFaceMesh = new THREE.Mesh(
+      topFaceGeo,
+      new THREE.MeshLambertMaterial({ map: topColTex })
+    );
+    topFaceMesh.position.y = TOP_Y + 0.002;
+    boardRoot.add(topFaceMesh);
+
+    const botFaceGeo = new THREE.ShapeGeometry(pcbShape, 8);
+    normalizeShapeUV(botFaceGeo, true);
+    botFaceGeo.rotateX(Math.PI / 2);
+    const botFaceMesh = new THREE.Mesh(
+      botFaceGeo,
+      new THREE.MeshLambertMaterial({ map: botColTex })
+    );
+    botFaceMesh.position.y = BOT_Y - 0.002;
+    boardRoot.add(botFaceMesh);
+
+    // ---------------------------------------------------------
+    // 5. CLEAR RETRO MATERIALS
+    // ---------------------------------------------------------
+    const matSilver       = new THREE.MeshLambertMaterial({ color: 0xcbd2da, flatShading: true });
+    const matSolder       = new THREE.MeshLambertMaterial({ color: 0xd6dce2, flatShading: true });
+    const matGold         = new THREE.MeshLambertMaterial({ color: 0xdcb452, flatShading: true });
+    const matBlackPlastic = new THREE.MeshLambertMaterial({ color: 0x2d323b, flatShading: true });
+    const matEpoxy        = new THREE.MeshLambertMaterial({ color: 0x313640, flatShading: true });
+    const matTanCap       = new THREE.MeshLambertMaterial({ color: 0xbd8d5a, flatShading: true });
+
+    const interactiveObjects = [];
+
+    function registerInteractive(mesh, info) {
+      mesh.userData.inspectInfo = info;
+      interactiveObjects.push(mesh);
+    }
+
+    // ---------------------------------------------------------
+    // 6. HEADERS WITH METALLIC PIN CONTACTS
+    // ---------------------------------------------------------
+    const headersGroup = new THREE.Group();
+    boardRoot.add(headersGroup);
+
+    const headerStrips = [
+      { startX: 2.85,  count: 8,  z: -2.35 },
+      { startX: 0.666, count: 10, z: -2.35 },
+      { startX: 2.85,  count: 6,  z:  2.35 },
+      { startX: 1.072, count: 8,  z:  2.35 }
+    ];
+
+    const headerH = 0.85;
+    const pinSlotGeo = new THREE.BoxGeometry(0.13, 0.04, 0.13);
+    const pinSlotMat = new THREE.MeshBasicMaterial({ color: 0x0a0d12 });
+    const pinContactGeo = new THREE.BoxGeometry(0.055, 0.045, 0.055);
+    const pinContactMat = new THREE.MeshBasicMaterial({ color: 0x9aa4b2 });
+    const underPinGeo = new THREE.BoxGeometry(0.06, 0.22, 0.06);
+
+    headerStrips.forEach(strip => {
+      const len = strip.count * 0.254;
+      const centerX = strip.startX - ((strip.count - 1) * 0.254) / 2;
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(len, headerH, 0.25),
+        matBlackPlastic
+      );
+      body.position.set(centerX, TOP_Y + headerH / 2, strip.z);
+      headersGroup.add(body);
+    });
+
+    const pinStateMap = new Map();
+    const pinIndicatorMeshes = new Map();
+
+    ALL_PINS.forEach(p => {
+      const hole = new THREE.Mesh(pinSlotGeo, pinSlotMat);
+      hole.position.set(p.x, TOP_Y + headerH - 0.008, p.z);
+      headersGroup.add(hole);
+
+      const contact = new THREE.Mesh(pinContactGeo, pinContactMat);
+      contact.position.set(p.x, TOP_Y + headerH - 0.002, p.z);
+      headersGroup.add(contact);
+
+      const underPin = new THREE.Mesh(underPinGeo, matSolder);
+      underPin.position.set(p.x, BOT_Y - 0.10, p.z);
+      boardRoot.add(underPin);
+
+      const ring = new THREE.Mesh(
+        new THREE.BoxGeometry(0.16, 0.04, 0.16),
+        new THREE.MeshBasicMaterial({ color: 0x33ebd6, transparent: true, opacity: 0 })
+      );
+      ring.position.set(p.x, TOP_Y + headerH + 0.025, p.z);
+      headersGroup.add(ring);
+      pinIndicatorMeshes.set(p.label + '_' + p.x, ring);
+
+      const hit = new THREE.Mesh(
+        new THREE.BoxGeometry(0.22, headerH + 0.14, 0.26),
+        new THREE.MeshBasicMaterial({ visible: false })
+      );
+      hit.position.set(p.x, TOP_Y + headerH / 2, p.z);
+      headersGroup.add(hit);
+
+      const pinId = p.label + '_' + p.x;
+      pinStateMap.set(pinId, false);
+
+      registerInteractive(hit, {
+        type: 'pin',
+        pinId,
+        pinData: p,
+        title: p.name,
+        badge: p.badge,
+        desc: p.desc,
+        tags: p.tags,
+        tooltip: `${p.name} // ${p.badge}`
+      });
+    });
+
+    // ---------------------------------------------------------
+    // 7. USB-B PORT & DC BARREL JACK
+    // ---------------------------------------------------------
+    const usbGroup = new THREE.Group();
+    boardRoot.add(usbGroup);
+
+    const usbBody = new THREE.Mesh(new THREE.BoxGeometry(1.60, 1.08, 1.20), matSilver);
+    usbBody.position.set(-3.26, TOP_Y + 0.54, -1.15);
+    usbGroup.add(usbBody);
+
+    const usbCavity = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.78, 0.86), new THREE.MeshBasicMaterial({ color: 0x10141a }));
+    usbCavity.position.set(-3.98, TOP_Y + 0.54, -1.15);
+    usbGroup.add(usbCavity);
+
+    const usbTongue = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.28, 0.44), new THREE.MeshLambertMaterial({ color: 0xebe7d9 }));
+    usbTongue.position.set(-3.82, TOP_Y + 0.54, -1.15);
+    usbGroup.add(usbTongue);
+
+    registerInteractive(usbBody, {
+      type: 'component',
+      title: 'USB TYPE-B PORT',
+      badge: 'PWR & DATA',
+      desc: 'Provides 5V USB power (500mA polyfuse) and USB-to-Serial programming via ATmega16U2.',
+      tags: ['5V USB', '115200BPS', '500mA'],
+      tooltip: 'USB-B PORT // 5V & SERIAL'
+    });
+
+    const jackGroup = new THREE.Group();
+    boardRoot.add(jackGroup);
+
+    const jackBody = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.08, 0.90), matBlackPlastic);
+    jackBody.position.set(-2.96, TOP_Y + 0.54, 1.80);
+    jackGroup.add(jackBody);
+
+    const jackMouth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.32, 0.32, 0.25, 10),
+      new THREE.MeshBasicMaterial({ color: 0x0a0d12 })
+    );
+    jackMouth.rotation.z = Math.PI / 2;
+    jackMouth.position.set(-3.56, TOP_Y + 0.54, 1.80);
+    jackGroup.add(jackMouth);
+
+    const jackPin = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.12, 0.12), matSilver);
+    jackPin.position.set(-3.52, TOP_Y + 0.54, 1.80);
+    jackGroup.add(jackPin);
+
+    registerInteractive(jackBody, {
+      type: 'component',
+      title: 'DC BARREL JACK',
+      badge: 'EXT POWER',
+      desc: 'Center-positive 2.1mm barrel jack accepting 7-12V DC.',
+      tags: ['7-12V DC', 'CENTER +', '2.1MM'],
+      tooltip: 'DC JACK // 7-12V POWER IN'
+    });
+
+    // ---------------------------------------------------------
+    // 8. RESET TACTILE BUTTON
+    // ---------------------------------------------------------
+    const resetGroup = new THREE.Group();
+    boardRoot.add(resetGroup);
+
+    const resetBase = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.16, 0.34), matSilver);
+    resetBase.position.set(-2.85, TOP_Y + 0.08, -2.26);
+    resetGroup.add(resetBase);
+
+    const resetPlunger = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.11, 0.11, 0.12, 8),
+      new THREE.MeshLambertMaterial({ color: 0xebe6da, flatShading: true })
+    );
+    resetPlunger.position.set(-2.85, TOP_Y + 0.20, -2.26);
+    resetGroup.add(resetPlunger);
+
+    const resetHit = new THREE.Mesh(
+      new THREE.BoxGeometry(0.55, 0.4, 0.45),
+      new THREE.MeshBasicMaterial({ visible: false })
+    );
+    resetHit.position.set(-2.85, TOP_Y + 0.16, -2.26);
+    resetGroup.add(resetHit);
+
+    registerInteractive(resetHit, {
+      type: 'reset',
+      title: 'RESET SWITCH',
+      badge: 'HW RESET',
+      desc: 'Pulls RESET LOW to restart the ATmega328P and flash the Optiboot bootloader.',
+      tags: ['SPST', 'OPTIBOOT 3X'],
+      tooltip: 'RESET BTN // CLICK TO REBOOT'
+    });
+
+    // ---------------------------------------------------------
+    // 9. ATMEGA328P-PU & SOCKET
+    // ---------------------------------------------------------
+    const socketGroup = new THREE.Group();
+    boardRoot.add(socketGroup);
+
+    const mcuX = 1.45, mcuZ = 0.85;
+    const socketBody = new THREE.Mesh(new THREE.BoxGeometry(3.56, 0.26, 0.98), matBlackPlastic);
+    socketBody.position.set(mcuX, TOP_Y + 0.13, mcuZ);
+    socketGroup.add(socketBody);
+
+    for (let i = 0; i < 14; i++) {
+      const px = mcuX - 1.65 + i * 0.254;
+      [-0.38, 0.38].forEach(dz => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.22, 0.04), matSolder);
+        leg.position.set(px, BOT_Y - 0.10, mcuZ + dz);
+        boardRoot.add(leg);
+      });
+    }
+
+    const mcuChipGroup = new THREE.Group();
+    boardRoot.add(mcuChipGroup);
+
+    const icCanvas = document.createElement('canvas');
+    icCanvas.width = 320; icCanvas.height = 80;
+    const icCtx = icCanvas.getContext('2d');
+    icCtx.imageSmoothingEnabled = false;
+    icCtx.fillStyle = '#2c313b';
+    icCtx.fillRect(0, 0, 320, 80);
+    icCtx.fillStyle = '#181b21';
+    icCtx.fillRect(0, 26, 12, 28);
+    icCtx.fillStyle = '#737c8c';
+    icCtx.fillRect(24, 58, 8, 8);
+    icCtx.fillStyle = '#cfd5e0';
+    icCtx.font = 'bold 17px monospace';
+    icCtx.textAlign = 'center';
+    icCtx.fillText('ATMEL', 160, 29);
+    icCtx.font = 'bold 21px monospace';
+    icCtx.fillText('ATMEGA328P-PU', 160, 56);
+
+    const icTopTex = makePixelTex(icCanvas, true);
+    const chipMats = [
+      matEpoxy, matEpoxy,
+      new THREE.MeshLambertMaterial({ map: icTopTex }),
+      matEpoxy, matEpoxy, matEpoxy
+    ];
+    const mcuBody = new THREE.Mesh(new THREE.BoxGeometry(3.48, 0.24, 0.72), chipMats);
+    mcuBody.position.set(mcuX, TOP_Y + 0.36, mcuZ);
+    mcuChipGroup.add(mcuBody);
+
+    for (let i = 0; i < 14; i++) {
+      const px = mcuX - 1.65 + i * 0.254;
+      [-0.38, 0.38].forEach(dz => {
+        const pin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 0.04), matSilver);
+        pin.position.set(px, TOP_Y + 0.24, mcuZ + dz);
+        mcuChipGroup.add(pin);
+      });
+    }
+
+    registerInteractive(mcuBody, {
+      type: 'component',
+      title: 'ATMEGA328P-PU',
+      badge: '8-BIT AVR MCU',
+      desc: 'Main 8-bit microcontroller running at 16MHz with 32KB Flash, 2KB SRAM, and 1KB EEPROM.',
+      tags: ['16MHZ', '32KB FLASH', 'DIP-28'],
+      tooltip: 'ATMEGA328P-PU // MAIN CPU'
+    });
+
+    // ---------------------------------------------------------
+    // 10. ATMEGA16U2, CRYSTAL, CAPACITORS, REGULATOR, ICSP
+    // ---------------------------------------------------------
+    const smdGroup = new THREE.Group();
+    boardRoot.add(smdGroup);
+
+    const u16 = new THREE.Group();
+    u16.position.set(-1.70, TOP_Y + 0.06, -0.95);
+    u16.rotation.y = Math.PI / 4;
+    const u16Body = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.12, 0.62), matEpoxy);
+    u16.add(u16Body);
+    for (let i = 0; i < 8; i++) {
+      const o = -0.24 + i * 0.068;
+      const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 0.09), matSilver); p1.position.set(o, -0.04, 0.33);
+      const p2 = p1.clone(); p2.position.set(o, -0.04, -0.33);
+      const p3 = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.04, 0.03), matSilver); p3.position.set(0.33, -0.04, o);
+      const p4 = p3.clone(); p4.position.set(-0.33, -0.04, o);
+      u16.add(p1, p2, p3, p4);
+    }
+    smdGroup.add(u16);
+    registerInteractive(u16Body, {
+      type: 'component',
+      title: 'ATMEGA16U2',
+      badge: 'USB BRIDGE',
+      desc: 'Handles USB-to-Serial conversion between your PC and the ATmega328P.',
+      tags: ['QFP-32', 'USB 2.0'],
+      tooltip: 'ATMEGA16U2 // USB BRIDGE'
+    });
+
+    const xtalBody = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.34, 10), matSilver);
+    xtalBody.scale.set(1.85, 1, 0.72);
+    xtalBody.position.set(-1.25, TOP_Y + 0.17, -0.05);
+    smdGroup.add(xtalBody);
+    registerInteractive(xtalBody, {
+      type: 'component',
+      title: '16.000MHZ CRYSTAL',
+      badge: 'OSCILLATOR',
+      desc: 'Quartz oscillator providing a 16 MHz clock signal.',
+      tags: ['16MHZ', 'HC-49S'],
+      tooltip: '16MHZ QUARTZ CRYSTAL'
+    });
+
+    const capTopCanvas = document.createElement('canvas');
+    capTopCanvas.width = 32; capTopCanvas.height = 32;
+    const capCtx = capTopCanvas.getContext('2d');
+    capCtx.fillStyle = '#cfd5dc'; capCtx.fillRect(0, 0, 32, 32);
+    capCtx.fillStyle = '#292d35'; capCtx.fillRect(0, 0, 10, 32);
+    const capTopMat = new THREE.MeshLambertMaterial({ map: makePixelTex(capTopCanvas, true) });
+
+    [-1.75, -1.10].forEach(cx => {
+      const capBase = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 0.56), matBlackPlastic);
+      capBase.position.set(cx, TOP_Y + 0.04, 1.55);
+      const capCan = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.25, 0.25, 0.52, 10),
+        [matSilver, capTopMat, matSilver]
+      );
+      capCan.position.set(cx, TOP_Y + 0.32, 1.55);
+      smdGroup.add(capBase, capCan);
+    });
+
+    const regBody = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.14, 0.36), matEpoxy);
+    regBody.position.set(-1.80, TOP_Y + 0.07, 0.55);
+    const regTab = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 0.16), matSilver);
+    regTab.position.set(-1.80, TOP_Y + 0.03, 0.76);
+    smdGroup.add(regBody, regTab);
+    registerInteractive(regBody, {
+      type: 'component',
+      title: 'NCP1117 5V REG',
+      badge: 'LDO REGULATOR',
+      desc: 'Converts 7-12V from VIN or DC Jack down to a stable +5.0V rail.',
+      tags: ['+5.0V', 'SOT-223'],
+      tooltip: '5V VOLTAGE REGULATOR'
+    });
+
+    const fuseBody = new THREE.Mesh(
+      new THREE.BoxGeometry(0.36, 0.10, 0.30),
+      new THREE.MeshLambertMaterial({ color: 0x367d54, flatShading: true })
+    );
+    fuseBody.position.set(-2.25, TOP_Y + 0.05, -1.85);
+    const fuseCapL = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.105, 0.31), matSilver);
+    fuseCapL.position.set(-2.44, TOP_Y + 0.05, -1.85);
+    const fuseCapR = fuseCapL.clone();
+    fuseCapR.position.set(-2.06, TOP_Y + 0.05, -1.85);
+    smdGroup.add(fuseBody, fuseCapL, fuseCapR);
+
+    const icspGroup = new THREE.Group();
+    boardRoot.add(icspGroup);
+
+    [
+      { x: 3.00, z: 0.45, name: 'ICSP (328P)', desc: '6-pin In-Circuit Serial Programming header wired to SPI.' },
+      { x: -1.05, z: -1.65, name: 'ICSP1 (16U2)', desc: '6-pin header to flash ATmega16U2 USB firmware.' }
+    ].forEach(ic => {
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.14, 0.72), matBlackPlastic);
+      base.position.set(ic.x, TOP_Y + 0.07, ic.z);
+      icspGroup.add(base);
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 2; c++) {
+          const pin = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.52, 0.06), matGold);
+          pin.position.set(ic.x - 0.12 + c * 0.24, TOP_Y + 0.26, ic.z - 0.24 + r * 0.24);
+          icspGroup.add(pin);
+        }
+      }
+      registerInteractive(base, {
+        type: 'component',
+        title: ic.name,
+        badge: 'SPI HEADER',
+        desc: ic.desc,
+        tags: ['2x3 PIN', 'SPI'],
+        tooltip: ic.name
+      });
+    });
+
+    const smdParts = [
+      [-0.75, -1.35], [-0.75, -1.15], [-0.75, -0.55],
+      [0.15, -0.20], [0.45, -0.20], [0.75, -0.20],
+      [-1.0, 0.65], [-0.55, 0.65], [2.10, -1.25]
+    ];
+    smdParts.forEach(([sx, sz], i) => {
+      const body = new THREE.Mesh(
+        new THREE.BoxGeometry(0.13, 0.06, 0.09),
+        i % 2 === 0 ? matEpoxy : matTanCap
+      );
+      body.position.set(sx, TOP_Y + 0.03, sz);
+      const cap1 = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.064, 0.094), matSolder);
+      cap1.position.set(sx - 0.075, TOP_Y + 0.03, sz);
+      const cap2 = cap1.clone();
+      cap2.position.set(sx + 0.075, TOP_Y + 0.03, sz);
+      smdGroup.add(body, cap1, cap2);
+    });
+
+    // ---------------------------------------------------------
+    // 11. RETRO PIXEL-FLARE LEDs (ON, L, TX, RX)
+    // ---------------------------------------------------------
+    function createPixelFlareTex(rgb) {
+      const c = document.createElement('canvas');
+      c.width = 16; c.height = 16;
+      const ctx = c.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.fillStyle = `rgba(${rgb}, 0.25)`;
+      ctx.fillRect(4, 4, 8, 8);
+      ctx.fillStyle = `rgba(${rgb}, 0.58)`;
+      ctx.fillRect(6, 1, 4, 14);
+      ctx.fillRect(1, 6, 14, 4);
+      ctx.fillStyle = 'rgba(255, 250, 235, 0.95)';
+      ctx.fillRect(6, 6, 4, 4);
+      return makePixelTex(c, true);
+    }
+
+    function createLED(x, z, hexColor, rgbString) {
+      const ledMat = new THREE.MeshLambertMaterial({
+        color: 0x525760,
+        emissive: new THREE.Color(hexColor),
+        emissiveIntensity: 0
+      });
+      const body = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.07, 0.10), ledMat);
+      body.position.set(x, TOP_Y + 0.035, z);
+      smdGroup.add(body);
+
+      const sprite = new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: createPixelFlareTex(rgbString),
+          transparent: true,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          opacity: 0
+        })
+      );
+      sprite.position.set(x, TOP_Y + 0.09, z);
+      sprite.scale.set(0.36, 0.36, 1);
+      smdGroup.add(sprite);
+
+      return {
+        setIntensity(val) {
+          const v = Math.max(0, Math.min(1, val));
+          ledMat.emissiveIntensity = v * 1.45;
+          sprite.material.opacity = v * 0.85;
+          const s = 0.24 + v * 0.20;
+          sprite.scale.set(s, s, 1);
+        }
+      };
+    }
+
+    const ledON = createLED( 2.35, -0.85, 0x3fd96f, '63,217,111');
+    const ledL  = createLED(-0.45, -1.35, 0xf5a327, '245,163,39');
+    const ledTX = createLED(-0.45, -0.98, 0xed9121, '237,145,33');
+    const ledRX = createLED(-0.45, -0.70, 0xed9121, '237,145,33');
+    ledON.setIntensity(1.0);
+
+    // ---------------------------------------------------------
+    // 12. INTERACTION & RAYCASTING
+    // ---------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const pointer = new THREE.Vector2();
+    const tooltip = document.getElementById('tooltip');
+    const inspector = document.getElementById('inspector');
+
+    let sketchMode = 'blink';
+    let bootResetTimer = 0;
+    let buttonPressTimer = 0;
+    let manualPin13 = false;
+    let downPos = { x: 0, y: 0 };
+
+    const selectBox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.24, 0.03, 0.24),
+      new THREE.MeshBasicMaterial({ color: 0x33ebd6, wireframe: true })
+    );
+    selectBox.visible = false;
+    boardRoot.add(selectBox);
+
+    function triggerBoardReset() {
+      bootResetTimer = 1.05;
+      buttonPressTimer = 0.22;
+    }
+
+    function openInspector(info) {
+      document.getElementById('insp-badge').textContent = info.badge;
+      document.getElementById('insp-title').textContent = info.title;
+      document.getElementById('insp-desc').textContent = info.desc;
+
+      const tagsEl = document.getElementById('insp-tags');
+      tagsEl.innerHTML = '';
+      (info.tags || []).forEach(t => {
+        const span = document.createElement('span');
+        span.className = 'insp-tag';
+        span.textContent = t;
+        tagsEl.appendChild(span);
+      });
+
+      const actionsEl = document.getElementById('insp-actions');
+      actionsEl.innerHTML = '';
+
+      if (info.type === 'pin' && !info.pinData.staticPin) {
+        const btn = document.createElement('button');
+        btn.className = 'btn';
+        const isHigh = pinStateMap.get(info.pinId);
+        btn.textContent = isHigh ? 'STATE: HIGH (5V) -> LOW' : 'STATE: LOW (0V) -> HIGH';
+        if (isHigh) btn.classList.add('active');
+
+        btn.onclick = () => {
+          const next = !pinStateMap.get(info.pinId);
+          pinStateMap.set(info.pinId, next);
+          const ring = pinIndicatorMeshes.get(info.pinId);
+          if (ring) ring.material.opacity = next ? 0.95 : 0;
+
+          if (info.pinData.label === '13') {
+            sketchMode = 'manual';
+            manualPin13 = next;
+          }
+          if (info.pinData.label === '1') ledTX.setIntensity(next ? 1 : 0);
+          if (info.pinData.label === '0') ledRX.setIntensity(next ? 1 : 0);
+          openInspector(info);
+        };
+        actionsEl.appendChild(btn);
+      }
+
+      if (info.type === 'reset') {
+        const btn = document.createElement('button');
+        btn.className = 'btn active';
+        btn.textContent = 'PRESS RESET';
+        btn.onclick = triggerBoardReset;
+        actionsEl.appendChild(btn);
+      }
+
+      if (info.type === 'pin') {
+        selectBox.position.set(info.pinData.x, TOP_Y + headerH + 0.02, info.pinData.z);
+        selectBox.visible = true;
+      } else {
+        selectBox.visible = false;
+      }
+
+      inspector.classList.add('open');
+    }
+
+    document.getElementById('insp-close').onclick = () => {
+      inspector.classList.remove('open');
+      selectBox.visible = false;
+    };
+
+    renderer.domElement.addEventListener('pointerdown', e => {
+      downPos = { x: e.clientX, y: e.clientY };
+    });
+
+    renderer.domElement.addEventListener('pointermove', e => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, false);
+
+      if (hits.length > 0) {
+        const info = hits[0].object.userData.inspectInfo;
+        renderer.domElement.style.cursor = 'pointer';
+        tooltip.textContent = info.tooltip;
+        tooltip.style.left = `${e.clientX}px`;
+        tooltip.style.top = `${e.clientY}px`;
+        tooltip.style.opacity = '1';
+      } else {
+        renderer.domElement.style.cursor = 'grab';
+        tooltip.style.opacity = '0';
+      }
+    });
+
+    renderer.domElement.addEventListener('pointerup', e => {
+      if (Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 6) return;
+
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointer.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      pointer.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+
+      raycaster.setFromCamera(pointer, camera);
+      const hits = raycaster.intersectObjects(interactiveObjects, false);
+
+      if (hits.length > 0) {
+        const info = hits[0].object.userData.inspectInfo;
+        if (info.type === 'reset') triggerBoardReset();
+        openInspector(info);
+      }
+    });
+
+    window.addEventListener('resize', updateRenderResolution);
+
+    // ---------------------------------------------------------
+    // 13. ANIMATION LOOP
+    // ---------------------------------------------------------
+    const clock = new THREE.Clock();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      const t = clock.elapsedTime;
+
+      if (buttonPressTimer > 0) {
+        buttonPressTimer -= dt;
+        resetPlunger.position.y = TOP_Y + 0.165;
+      } else {
+        resetPlunger.position.y += (TOP_Y + 0.20 - resetPlunger.position.y) * Math.min(1, dt * 15);
+      }
+
+      if (bootResetTimer > 0) {
+        bootResetTimer -= dt;
+        const flash = Math.sin(bootResetTimer * Math.PI * 6) > 0 ? 1 : 0;
+        ledL.setIntensity(flash);
+        ledTX.setIntensity(0);
+        ledRX.setIntensity(0);
+      } else if (sketchMode === 'blink') {
+        ledL.setIntensity((t % 1.0) < 0.5 ? 1.0 : 0.0);
+        ledTX.setIntensity(0);
+        ledRX.setIntensity(0);
+      } else {
+        ledL.setIntensity(manualPin13 ? 1.0 : 0.0);
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    animate();
+  </script>
+</body>
+</html>
